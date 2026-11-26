@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Pôster — Schedio Drasis</title>
+<!--
+  Pôster do Demo Day (Portfolio Playbook, demoday/guia_poster.md).
+  A0 retrato (841 x 1189 mm), Arial, nenhum texto abaixo de 20 pt.
+  Gerar o PDF:  ver docs/poster/README.md
+-->
+<style>
+  @page { size: 841mm 1189mm; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 841mm; height: 1189mm; }
+  body {
+    font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+    color: #1d1d1f;
+    background: #fff;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    position: relative; overflow: hidden;
+  }
+  :root { --vermelho: #C00000; --tinta: #1d1d1f; --cinza: #5a5a60; --claro: #f4f2f2; --escuro: #2b2b33; }
+
+  /* ---------- cabeçalho ---------- */
+  header { height: 168mm; display: flex; align-items: center; padding: 0 26mm 0 24mm; gap: 18mm; }
+  header .logo { width: 245mm; flex: none; }
+  header .titulos { flex: 1; text-align: center; }
+  header h1 { color: var(--vermelho); font-size: 118pt; font-weight: 700; letter-spacing: 1pt; line-height: 1; }
+  header .sub { font-size: 34pt; color: var(--cinza); margin-top: 5mm; }
+  header .autor { font-size: 36pt; font-weight: 700; font-style: italic; margin-top: 9mm; }
+  header .email { font-size: 30pt; font-weight: 700; font-style: italic; color: #000099; margin-top: 2mm; }
+  header .curso { font-size: 28pt; font-weight: 700; font-style: italic; color: var(--vermelho); margin-top: 2mm; }
+  .faixa { height: 13mm; background: var(--vermelho); }
+  footer { position: absolute; left: 0; right: 0; bottom: 0; height: 13mm; background: var(--vermelho); }
+
+  /* ---------- colunas ---------- */
+  main { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20mm; padding: 9mm 24mm 0; }
+  section { margin-bottom: 7mm; }
+  h2 { color: var(--vermelho); font-size: 50pt; font-weight: 700; text-align: center; margin: 2mm 0 5mm; letter-spacing: .5pt; }
+  p, li { font-size: 27pt; line-height: 1.3; }
+  p { text-align: justify; hyphens: auto; margin-bottom: 4mm; }
+  ul { list-style: none; margin-bottom: 4mm; }
+  li { position: relative; padding-left: 9mm; margin-bottom: 2.2mm; }
+  li::before { content: ""; position: absolute; left: 1mm; top: 3.6mm; width: 3.6mm; height: 3.6mm; background: var(--vermelho); border-radius: 50%; }
+  strong { font-weight: 700; }
+  .destaque { color: var(--vermelho); font-weight: 700; }
+
+  .legenda { font-size: 22pt; text-align: center; color: var(--cinza); margin: 3mm 0 3mm; }
+  figure { margin-bottom: 5mm; }
+  figure img, figure svg { display: block; width: 100%; }
+  .print { border-radius: 3mm; box-shadow: 0 0 0 .6mm #d5d5d8; }
+
+  /* pesquisa */
+  .pesquisa { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; margin: 2mm 0 5mm; }
+  .stat { background: var(--claro); border-left: 3mm solid var(--vermelho); border-radius: 2mm; padding: 5mm 6mm; }
+  .stat b { display: block; font-size: 76pt; color: var(--vermelho); line-height: 1; }
+  .stat span { display: block; font-size: 23pt; line-height: 1.25; margin-top: 2mm; }
+  .fonte { font-size: 20pt; color: var(--cinza); text-align: center; margin: -2mm 0 4mm; }
+
+  /* objetivo / solução */
+  .bloco { display: grid; grid-template-columns: 20mm 1fr; gap: 5mm; align-items: start; margin-bottom: 4mm; }
+  .bloco svg { width: 20mm; height: 20mm; }
+  .bloco p { margin: 0; }
+
+  /* tecnologias */
+  .chips { display: flex; flex-wrap: wrap; gap: 3mm; margin: 1mm 0 5mm; }
+  .chips span { font-size: 23pt; padding: 1.6mm 4.5mm; border-radius: 10mm; background: var(--escuro); color: #fff; }
+  .chips span.v { background: var(--vermelho); }
+
+  /* resultados */
+  .linha { display: grid; grid-template-columns: 128mm 1fr; gap: 8mm; align-items: start; }
+  .metricas { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .metrica { background: var(--claro); border-radius: 2.5mm; padding: 4.5mm 5mm; }
+  .metrica b { display: block; font-size: 54pt; color: var(--vermelho); line-height: 1.05; }
+  .metrica span { display: block; font-size: 21pt; line-height: 1.22; margin-top: 1.5mm; }
+  .metrica.larga { grid-column: 1 / -1; }
+  .metrica.escura { background: var(--escuro); color: #fff; }
+  .metrica.escura b { color: #fff; font-size: 34pt; }
+
+  /* QR */
+  .qrs { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; margin: 2mm 0 5mm; }
+  .qr { display: grid; grid-template-columns: 82mm 1fr; gap: 6mm; align-items: center; }
+  .qr img { width: 82mm; height: 82mm; }
+  .qr b { display: block; font-size: 27pt; color: var(--vermelho); margin-bottom: 2mm; }
+  .qr span { display: block; font-size: 22pt; line-height: 1.25; }
+
+  .refs p { font-size: 20pt; line-height: 1.22; text-align: left; margin-bottom: 1.6mm; padding-left: 8mm; text-indent: -8mm; hyphens: none; }
+
+  /* textos dentro dos diagramas (unidades do viewBox) */
+  .d text { font-family: Arial, Helvetica, sans-serif; }
+</style>
+</head>
+<body>
+
+<header>
+  <img class="logo" src="img/logo-catolica.png" alt="Católica de Santa Catarina — Centro Universitário">
+  <div class="titulos">
+    <h1>SCHEDIO DRASIS</h1>
+    <div class="sub">Histórias interativas e prototipagem visual colaborativa na web</div>
+    <div class="autor">Alexandre Sebastian Basso Muller</div>
+    <div class="email"><mark>seu.email@catolicasc.edu.br</mark></div>
+    <div class="curso">Graduando do curso de Bacharelado em Engenharia de Software da Católica de SC</div>
+  </div>
+</header>
+<div class="faixa"></div>
+
+<main>
+<!-- ======================= COLUNA ESQUERDA ======================= -->
+<div>
+  <section>
+    <h2>INTRODUÇÃO</h2>
+    <ul>
+      <li>Ferramentas de <strong>ficção interativa</strong> (Squiffy, Netstory) dão pouca liberdade ao autor ou têm interface pouco intuitiva.</li>
+      <li>Ferramentas de <strong>prototipagem</strong> (Figma) colaboram em tempo real, mas não são feitas para narrativa e têm curva de aprendizado alta.</li>
+    </ul>
+    <p>Uma pesquisa com usuários reforçou a lacuna:</p>
+    <div class="pesquisa">
+      <div class="stat"><b>85,7%</b><span>usam o Figma <strong>só</strong> para protótipos de software</span></div>
+      <div class="stat"><b>100%</b><span>usariam uma alternativa <strong>gratuita e mais simples</strong></span></div>
+    </div>
+    <div class="fonte">Fonte: enquete com usuários, RFC do projeto (seção 1.2).</div>
+
+    <div class="bloco">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="#C00000" stroke-width="3"/><circle cx="20" cy="20" r="11" fill="none" stroke="#C00000" stroke-width="3"/><circle cx="20" cy="20" r="4" fill="#C00000"/></svg>
+      <p><strong>Objetivo:</strong> desenvolver uma plataforma web para criar, publicar e ler histórias e conteúdos interativos, num editor visual colaborativo inspirado em ferramentas de design.</p>
+    </div>
+    <div class="bloco">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4a11 11 0 0 0-7 19.5V28h14v-4.5A11 11 0 0 0 20 4z" fill="none" stroke="#C00000" stroke-width="3" stroke-linejoin="round"/><path d="M14 32h12M16 36h8" stroke="#C00000" stroke-width="3" stroke-linecap="round"/></svg>
+      <p><strong>Solução:</strong> o <span class="destaque">Schedio Drasis</span> une, sem exigir programação, um editor de telas e ligações, um leitor de histórias ramificadas e a edição em tempo real por várias pessoas.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>DESENVOLVIMENTO</h2>
+    <p>O autor monta a obra num mapa infinito: cada <strong>tela</strong> é uma página e cada <strong>ligação</strong> é um caminho possível. É o leitor quem escolhe por onde seguir, como mostra a Figura 1.</p>
+    <div class="legenda">Figura 1 – Do mapa do autor à leitura ramificada</div>
+    <figure>
+      <svg class="d" viewBox="0 0 1560 520" role="img" aria-label="Fluxo: criar, ligar, publicar, ler">
+        <defs>
+          <marker id="seta1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C00000"/></marker>
+        </defs>
+        <!-- cartões -->
+        <g font-size="31" fill="#1d1d1f">
+          <!-- 1 Criar -->
+          <rect x="0" y="0" width="345" height="520" rx="18" fill="#f4f2f2"/>
+          <circle cx="50" cy="52" r="30" fill="#C00000"/><text x="50" y="63" text-anchor="middle" fill="#fff" font-weight="700" font-size="32">1</text>
+          <text x="96" y="64" font-weight="700" font-size="40">Criar</text>
+          <rect x="118" y="112" width="110" height="170" rx="10" fill="#fff" stroke="#2b2b33" stroke-width="5"/>
+          <rect x="136" y="136" width="74" height="40" rx="4" fill="#C00000" opacity=".85"/>
+          <path d="M136 198h74M136 218h74M136 238h50" stroke="#2b2b33" stroke-width="6" stroke-linecap="round"/>
+          <text x="172" y="340" text-anchor="middle">telas com texto,</text>
+          <text x="172" y="380" text-anchor="middle">formas, ícones</text>
+          <text x="172" y="420" text-anchor="middle">e imagens</text>
+
+          <!-- 2 Ligar -->
+          <rect x="405" y="0" width="345" height="520" rx="18" fill="#f4f2f2"/>
+          <circle cx="455" cy="52" r="30" fill="#C00000"/><text x="455" y="63" text-anchor="middle" fill="#fff" font-weight="700" font-size="32">2</text>
+          <text x="501" y="64" font-weight="700" font-size="40">Ligar</text>
+          <rect x="445" y="140" width="80" height="125" rx="9" fill="#fff" stroke="#2b2b33" stroke-width="5"/>
+          <rect x="630" y="140" width="80" height="125" rx="9" fill="#fff" stroke="#2b2b33" stroke-width="5"/>
+          <path d="M527 202 C 565 160, 590 160, 622 196" fill="none" stroke="#7c6cf0" stroke-width="7" marker-end="url(#seta2)"/>
+          <defs><marker id="seta2" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7c6cf0"/></marker></defs>
+          <text x="577" y="340" text-anchor="middle">gatilho: clique,</text>
+          <text x="577" y="380" text-anchor="middle">mouse, rolagem</text>
+          <text x="577" y="420" text-anchor="middle">ou tempo + transição</text>
+
+          <!-- 3 Publicar -->
+          <rect x="810" y="0" width="345" height="520" rx="18" fill="#f4f2f2"/>
+          <circle cx="860" cy="52" r="30" fill="#C00000"/><text x="860" y="63" text-anchor="middle" fill="#fff" font-weight="700" font-size="32">3</text>
+          <text x="906" y="64" font-weight="700" font-size="40">Publicar</text>
+          <circle cx="982" cy="205" r="78" fill="#fff" stroke="#2b2b33" stroke-width="5"/>
+          <ellipse cx="982" cy="205" rx="34" ry="78" fill="none" stroke="#2b2b33" stroke-width="5"/>
+          <path d="M904 205h156M914 168h136M914 242h136" stroke="#2b2b33" stroke-width="5"/>
+          <text x="982" y="340" text-anchor="middle">vitrine pública ou</text>
+          <text x="982" y="380" text-anchor="middle">link de visualização</text>
+          <text x="982" y="420" text-anchor="middle">e de colaboração</text>
+
+          <!-- 4 Ler -->
+          <rect x="1215" y="0" width="345" height="520" rx="18" fill="#2b2b33"/>
+          <circle cx="1265" cy="52" r="30" fill="#C00000"/><text x="1265" y="63" text-anchor="middle" fill="#fff" font-weight="700" font-size="32">4</text>
+          <text x="1311" y="64" font-weight="700" font-size="40" fill="#fff">Ler</text>
+          <g stroke="#fff" stroke-width="5" fill="none">
+            <rect x="1265" y="175" width="56" height="70" rx="7"/>
+            <rect x="1410" y="120" width="56" height="70" rx="7"/>
+            <rect x="1410" y="232" width="56" height="70" rx="7"/>
+          </g>
+          <path d="M1323 205 L1404 158 M1323 214 L1404 262" stroke="#ff6b6b" stroke-width="6" marker-end="url(#seta1)"/>
+          <text x="1387" y="340" text-anchor="middle" fill="#fff">o leitor escolhe</text>
+          <text x="1387" y="380" text-anchor="middle" fill="#fff">o caminho: a história</text>
+          <text x="1387" y="420" text-anchor="middle" fill="#fff">se ramifica</text>
+        </g>
+        <!-- setas entre os cartões -->
+        <g fill="#C00000"><path d="M352 245l40 15-40 15z"/><path d="M757 245l40 15-40 15z"/><path d="M1162 245l40 15-40 15z"/></g>
+      </svg>
+    </figure>
+
+    <p style="margin-bottom:2mm"><strong>Tecnologias:</strong></p>
+    <div class="chips">
+      <span class="v">React 19</span><span class="v">Vite 8</span><span>Node.js 22</span><span>Express</span><span>WebSocket (ws)</span><span>PostgreSQL</span><span>Cloudinary</span><span>JWT + bcrypt</span><span>Azure App Service</span><span>GitHub Actions</span><span>SonarCloud</span><span>CodeQL</span>
+    </div>
+
+    <ul>
+      <li><strong>Tempo real:</strong> o servidor é a referência — aplica cada alteração na ordem, repassa aos outros e mostra cursores, presença e <strong>travas por objeto</strong>.</li>
+      <li><strong>Segurança:</strong> conta só existe após confirmar o e-mail; bloqueio após 5 senhas erradas; links de compartilhamento guardados só como hash SHA-256.</li>
+    </ul>
+    <p>A Figura 2 resume a arquitetura em produção.</p>
+  </section>
+
+  <section>
+    <div class="legenda">Figura 2 – Arquitetura do Schedio Drasis</div>
+    <figure>
+      <svg class="d" viewBox="0 0 1560 1090" role="img" aria-label="Arquitetura: navegador, App Service, PostgreSQL, Cloudinary, SMTP, GitHub Actions">
+        <defs>
+          <marker id="pt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3a3a42"/></marker>
+          <marker id="ptv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C00000"/></marker>
+        </defs>
+        <g font-size="31" fill="#1d1d1f">
+          <!-- usuários -->
+          <g transform="translate(330 0)">
+            <rect x="0" y="0" width="520" height="120" rx="60" fill="#f4f2f2" stroke="#3a3a42" stroke-width="3"/>
+            <circle cx="62" cy="44" r="18" fill="#3a3a42"/><path d="M30 98a32 32 0 0 1 64 0z" fill="#3a3a42"/>
+            <text x="112" y="54" font-weight="700" font-size="34">Usuários</text>
+            <text x="112" y="94">escritor · leitor · colaborador</text>
+          </g>
+          <line x1="590" y1="122" x2="590" y2="178" stroke="#3a3a42" stroke-width="4" marker-end="url(#pt)"/>
+
+          <!-- navegador -->
+          <rect x="140" y="184" width="900" height="150" rx="16" fill="#fdecec" stroke="#C00000" stroke-width="4"/>
+          <text x="590" y="240" text-anchor="middle" font-weight="700" font-size="38">Navegador — SPA React 19 + Vite</text>
+          <text x="590" y="292" text-anchor="middle">editor visual em SVG · leitor · perfil · administração</text>
+
+          <!-- setas navegador -> app service -->
+          <line x1="430" y1="336" x2="430" y2="440" stroke="#3a3a42" stroke-width="4" marker-start="url(#pt)" marker-end="url(#pt)"/>
+          <text x="448" y="396">HTTPS · REST/JSON</text>
+          <line x1="790" y1="336" x2="790" y2="440" stroke="#C00000" stroke-width="4" stroke-dasharray="14 9" marker-start="url(#ptv)" marker-end="url(#ptv)"/>
+          <text x="808" y="396" fill="#C00000">WebSocket</text>
+
+          <!-- app service -->
+          <rect x="40" y="446" width="1100" height="330" rx="20" fill="#f4f2f2" stroke="#3a3a42" stroke-width="4" stroke-dasharray="18 10"/>
+          <text x="70" y="496" font-weight="700" font-size="34">Azure App Service · Linux B1 · Node.js 22</text>
+          <rect x="70" y="524" width="330" height="220" rx="14" fill="#fff" stroke="#C00000" stroke-width="4"/>
+          <text x="235" y="578" text-anchor="middle" font-weight="700" font-size="33">API REST</text>
+          <text x="235" y="626" text-anchor="middle">Express</text>
+          <text x="235" y="666" text-anchor="middle">auth JWT · regras</text>
+          <text x="235" y="706" text-anchor="middle">de negócio</text>
+          <rect x="425" y="524" width="330" height="220" rx="14" fill="#fff" stroke="#C00000" stroke-width="4"/>
+          <text x="590" y="578" text-anchor="middle" font-weight="700" font-size="33">Sala colaborativa</text>
+          <text x="590" y="626" text-anchor="middle">operações em ordem,</text>
+          <text x="590" y="666" text-anchor="middle">travas, cursores</text>
+          <text x="590" y="706" text-anchor="middle">e presença</text>
+          <rect x="780" y="524" width="330" height="220" rx="14" fill="#fff" stroke="#C00000" stroke-width="4"/>
+          <text x="945" y="578" text-anchor="middle" font-weight="700" font-size="33">Front estático</text>
+          <text x="945" y="626" text-anchor="middle">client/dist com</text>
+          <text x="945" y="666" text-anchor="middle">fallback de SPA</text>
+
+          <!-- setas para os serviços -->
+          <line x1="235" y1="778" x2="235" y2="880" stroke="#3a3a42" stroke-width="4" marker-end="url(#pt)"/>
+          <text x="252" y="840">SQL / TLS</text>
+          <line x1="590" y1="778" x2="590" y2="880" stroke="#3a3a42" stroke-width="4" marker-end="url(#pt)"/>
+          <text x="607" y="840">REST</text>
+          <line x1="945" y1="778" x2="945" y2="880" stroke="#3a3a42" stroke-width="4" marker-end="url(#pt)"/>
+          <text x="962" y="840">SMTP</text>
+
+          <!-- bancos e serviços -->
+          <g>
+            <path d="M70 906 a165 26 0 0 1 330 0 v150 a165 26 0 0 1 -330 0z" fill="#fff" stroke="#3a3a42" stroke-width="4"/>
+            <ellipse cx="235" cy="906" rx="165" ry="26" fill="#ececef" stroke="#3a3a42" stroke-width="4"/>
+            <text x="235" y="980" text-anchor="middle" font-weight="700" font-size="33">PostgreSQL</text>
+            <text x="235" y="1026" text-anchor="middle">canvas em JSONB</text>
+          </g>
+          <rect x="425" y="884" width="330" height="190" rx="14" fill="#fff" stroke="#3a3a42" stroke-width="4"/>
+          <text x="590" y="958" text-anchor="middle" font-weight="700" font-size="33">Cloudinary</text>
+          <text x="590" y="1006" text-anchor="middle">capas, fotos e imagens</text>
+          <rect x="780" y="884" width="330" height="190" rx="14" fill="#fff" stroke="#3a3a42" stroke-width="4"/>
+          <text x="945" y="958" text-anchor="middle" font-weight="700" font-size="33">E-mail (SMTP)</text>
+          <text x="945" y="1006" text-anchor="middle">códigos e avisos</text>
+
+          <!-- DevOps -->
+          <rect x="1200" y="184" width="360" height="430" rx="16" fill="#2b2b33"/>
+          <text x="1380" y="240" text-anchor="middle" font-weight="700" font-size="34" fill="#fff">GitHub Actions</text>
+          <g fill="#fff" font-size="30">
+            <text x="1230" y="300">• 449 testes</text>
+            <text x="1230" y="346">• cobertura 75/25</text>
+            <text x="1230" y="392">• SonarCloud gate</text>
+            <text x="1230" y="438">• CodeQL</text>
+            <text x="1230" y="484">• npm audit</text>
+            <text x="1230" y="530">• deploy e rollback</text>
+            <text x="1230" y="576">  sem SSH</text>
+          </g>
+          <path d="M1380 616 V700 H1146" fill="none" stroke="#C00000" stroke-width="5" marker-end="url(#ptv)"/>
+          <text x="1170" y="684" fill="#C00000" font-weight="700">OIDC</text>
+
+          <rect x="1200" y="884" width="360" height="190" rx="16" fill="#2b2b33"/>
+          <text x="1380" y="950" text-anchor="middle" font-weight="700" font-size="33" fill="#fff">Monitoramento</text>
+          <text x="1380" y="996" text-anchor="middle" fill="#fff">/api/health a 5 min</text>
+          <text x="1380" y="1040" text-anchor="middle" fill="#fff">Log Analytics</text>
+          <path d="M1380 882 V780 H1146" fill="none" stroke="#3a3a42" stroke-width="4" marker-end="url(#pt)"/>
+        </g>
+      </svg>
+    </figure>
+  </section>
+</div>
+
+<!-- ======================= COLUNA DIREITA ======================= -->
+<div>
+  <section>
+    <h2>RESULTADOS</h2>
+    <p>A plataforma está <strong>em produção no Azure</strong>, com deploy automático a cada push. O editor (Figura 3) já entrega:</p>
+    <ul>
+      <li>telas, ligações e transições, inclusive a <strong>Inteligente</strong>, que anima o que mudou entre duas telas;</li>
+      <li>formatação por trecho de texto, seleção de vários objetos e biblioteca de ícones;</li>
+      <li>edição simultânea com cursores, presença e travas; links de 1, 24 ou 72 h;</li>
+      <li>curtir, salvar, denunciar e um painel de moderação.</li>
+    </ul>
+    <div class="legenda">Figura 3 – Editor visual: as telas de uma história e as ligações entre elas</div>
+    <figure><img class="print" src="img/editor.png" alt="Editor visual do Schedio Drasis com dezesseis telas ligadas"></figure>
+
+    <p>Na leitura (Figura 4), cada tela se ajusta ao computador, tablet ou celular, e as setas seguem o caminho quando só há uma saída.</p>
+    <div class="linha">
+      <div>
+        <div class="legenda" style="margin-top:0">Figura 4 – Leitor</div>
+        <figure><img class="print" src="img/leitor-palco.png" alt="Leitor exibindo a primeira tela da história"></figure>
+      </div>
+      <div>
+        <div class="legenda" style="margin-top:0">Qualidade e entrega contínua</div>
+        <div class="metricas">
+          <div class="metrica"><b>449</b><span>testes automatizados, 0 falhas</span></div>
+          <div class="metrica"><b>~6 min</b><span>do push ao ar; rollback no mesmo tempo</span></div>
+          <div class="metrica"><b>91,5%</b><span>linhas do backend cobertas (meta 75%)</span></div>
+          <div class="metrica"><b>73,9%</b><span>linhas do frontend cobertas (meta 25%)</span></div>
+          <div class="metrica larga escura"><b>Quality gate antes do deploy</b><span>SonarCloud, CodeQL, npm audit e Dependabot analisam cada mudança</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="qrs">
+      <div class="qr"><img src="img/qr-app.svg" alt="QR code da aplicação"><div><b>Acesse a aplicação</b><span>schedio-drasis.<wbr>azurewebsites.net</span></div></div>
+      <div class="qr"><img src="img/qr-repo.svg" alt="QR code do repositório"><div><b>Código e RFC</b><span>github.com/<wbr>Lexandrex/Schedio</span></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>CONCLUSÕES</h2>
+    <ul>
+      <li>O objetivo foi atingido: uma só plataforma une escrita interativa e prototipagem visual colaborativa, sem exigir programação.</li>
+      <li>Principais aprendizados: colaboração em tempo real, texto formatado desenhado em SVG e entrega contínua com gates de qualidade.</li>
+      <li>Próximos passos: duas pessoas no mesmo texto, salas em várias instâncias e MongoDB para o estado do editor.</li>
+    </ul>
+  </section>
+
+  <section class="refs">
+    <h2>REFERÊNCIAS</h2>
+    <p>FIGMA. <strong>Figma</strong>. Disponível em: https://www.figma.com. Acesso em: 26 nov. 2026.</p>
+    <p>FETTE, I.; MELNIKOV, A. <strong>RFC 6455: The WebSocket Protocol</strong>. IETF, 2011.</p>
+    <p>JONES, M.; BRADLEY, J.; SAKIMURA, N. <strong>RFC 7519: JSON Web Token (JWT)</strong>. IETF, 2015.</p>
+    <p>META. <strong>React Documentation</strong>. Disponível em: https://react.dev. Acesso em: 26 nov. 2026.</p>
+    <p>MICROSOFT. <strong>Azure App Service Documentation</strong>. Disponível em: https://learn.microsoft.com/azure/app-service. Acesso em: 26 nov. 2026.</p>
+    <p>NETSTORY. <strong>Netstory</strong>. Disponível em: https://netstory.io. Acesso em: 26 nov. 2026.</p>
+    <p>OPENJS FOUNDATION. <strong>Express</strong>. Disponível em: https://expressjs.com. Acesso em: 26 nov. 2026.</p>
+    <p>OWASP. <strong>Authentication Cheat Sheet</strong>. Disponível em: https://cheatsheetseries.owasp.org. Acesso em: 26 nov. 2026.</p>
+    <p>POSTGRESQL GLOBAL DEVELOPMENT GROUP. <strong>PostgreSQL Documentation</strong>. Disponível em: https://www.postgresql.org/docs. Acesso em: 26 nov. 2026.</p>
+    <p>SONARSOURCE. <strong>SonarCloud Documentation</strong>. Disponível em: https://docs.sonarsource.com. Acesso em: 26 nov. 2026.</p>
+    <p>SQUIFFY. <strong>Squiffy</strong>. Disponível em: https://squiffystory.com. Acesso em: 26 nov. 2026.</p>
+  </section>
+</div>
+</main>
+
+<footer></footer>
+</body>
+</html>
