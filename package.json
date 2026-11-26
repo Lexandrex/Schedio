@@ -10,7 +10,7 @@
     "test:api": "node --test \"tests/api/*.test.mjs\"",
     "test:client": "npm --prefix client test",
     "test:coverage": "c8 npm run test:node && npm run coverage:backend && npm --prefix client run test:coverage && npm run coverage:frontend",
-    "coverage:backend": "c8 report --include=\"*.js\" --reporter=text-summary --check-coverage --lines 75",
+    "coverage:backend": "c8 report --include=\"*.js\" --reporter=text-summary --reporter=lcovonly --reports-dir=coverage/backend --temp-directory=coverage/tmp --check-coverage --lines 75",
     "coverage:frontend": "c8 report --all=false --include=\"client/src/**/*.js\" --reporter=json --reports-dir=coverage/frontend-node --temp-directory=coverage/tmp && node scripts/cobertura-frontend.mjs 25",
     "dev:client": "npm --prefix client run dev",
     "build:client": "npm --prefix client run build",

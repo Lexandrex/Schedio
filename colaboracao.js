@@ -248,8 +248,9 @@ function criarColaboracao({
     if (soltou) espalhar(sala, { tipo: 'travas', travas: travasDe(sala) });
     if (sala.conexoes.size) return;
     // O último saiu: grava o que faltava e libera a memória — a menos que
-    // alguém tenha entrado enquanto gravava.
-    gravar(sala).finally(() => {
+    // alguém tenha entrado enquanto gravava. `gravar` trata a própria falha
+    // (registra e reagenda), então a promessa nunca rejeita: `void` é seguro.
+    void gravar(sala).finally(() => {
       if (!sala.conexoes.size && salas.get(sala.id) === sala) {
         clearTimeout(sala.timer);
         salas.delete(sala.id);

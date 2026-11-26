@@ -62,7 +62,7 @@ const objetoComId = (item) => item && typeof item === 'object' && !Array.isArray
 
 function listaDe(valor, valido) {
   if (valor === undefined) return true;
-  return Array.isArray(valor) && valor.length <= LIMITES.itens && valor.every(valido);
+  return Array.isArray(valor) && valor.length <= LIMITES.itens && valor.every((item) => valido(item));
 }
 
 /**

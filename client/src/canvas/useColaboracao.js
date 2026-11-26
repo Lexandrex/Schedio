@@ -83,7 +83,7 @@ export default function useColaboracao({
     callbacksRef.current = { obterLocal, aplicarRemoto, aoEntrar, aoSalvo, aoEncerrar }
   })
 
-  const previsto = useCallback(() => emVooRef.current.reduce(aplicarOperacao, baseRef.current), [])
+  const previsto = useCallback(() => emVooRef.current.reduce((doc, pendente) => aplicarOperacao(doc, pendente), baseRef.current), [])
 
   // Entre receber uma mudança e o React desenhá-la, o documento local (lido
   // pelos refs do CanvasPage) ainda é o de antes, enquanto a base já mudou:
@@ -284,7 +284,7 @@ export default function useColaboracao({
             return
           }
           // Parte recusada (elemento seguro por outra pessoa): some daqui também.
-          const antes = [op, ...emVooRef.current].reduce(aplicarOperacao, baseRef.current)
+          const antes = [op, ...emVooRef.current].reduce((doc, pendente) => aplicarOperacao(doc, pendente), baseRef.current)
           if (!mensagem.recusada) baseRef.current = aplicarOperacao(baseRef.current, semElementos(op, mensagem.recusados))
           aplicarNoLocal({ antes, depois: previsto() })
           return
