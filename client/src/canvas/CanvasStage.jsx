@@ -25,6 +25,7 @@ const MIN_SIZE = 4
 /** Quanto o ponteiro anda (px de tela) para Shift sobre uma tela virar retângulo. */
 const MARQUEE_LIMIAR = 4
 const HANDLES = ['nw', 'ne', 'se', 'sw']
+const SEM_BLOQUEIO = new Map()
 /** Tamanho de quem nasce de um clique simples, sem arrastar: tela de celular e forma média. */
 const DEFAULT_SIZE = {
   [TOOLS.screen]: { width: 360, height: 640 },
@@ -56,6 +57,15 @@ export default function CanvasStage({
   // Visualização por link (RN-19): só pan, zoom e pinça. Nada se seleciona,
   // move, cria ou entra em edição.
   readOnly = false,
+  // Edição em tempo real: elementos que outra pessoa está segurando (id →
+  // quem), que aqui não se movem, redimensionam nem entram em edição.
+  bloqueados = SEM_BLOQUEIO,
+  onSegurar,
+  onSoltar,
+  onBloqueado,
+  onPointerExit,
+  // Desenhado por cima de tudo, dentro do pan/zoom: cursores e seleções dos outros.
+  children,
 }) {
   const svgRef = useRef(null)
   const dragRef = useRef(null)
@@ -70,6 +80,13 @@ export default function CanvasStage({
   const [marquee, setMarquee] = useState(null)
   const [cursorPoint, setCursorPoint] = useState(null)
   const [editingId, setEditingId] = useState(null)
+  // O mouse está sobre algo que outra pessoa segura: o cursor vira "proibido".
+  const [sobreBloqueado, setSobreBloqueado] = useState(false)
+  // O arraste em andamento lê a versão atual a cada movimento.
+  const bloqueadosRef = useRef(bloqueados)
+  useEffect(() => {
+    bloqueadosRef.current = bloqueados
+  })
 
   // Texto medido antes da web font carregar usou a fonte de reserva: quando
   // ela chega, redesenha para medir de novo.
@@ -79,6 +96,38 @@ export default function CanvasStage({
   const selected =
     selectedIds.length === 1 ? elements.find((element) => element.id === selectedIds[0]) || null : null
   const editing = elements.find((element) => element.id === editingId && element.type === TOOLS.text) || null
+
+  // Texto em edição fica seguro: outra pessoa não o arrasta nem o edita junto.
+  useEffect(() => {
+    if (!editingId) return undefined
+    onSegurar?.([editingId])
+    return () => onSoltar?.([editingId])
+  }, [editingId, onSegurar, onSoltar])
+
+  /** Alguém de `ids` está na mão de outra pessoa? Devolve quem, ou null. */
+  function quemSegura(ids) {
+    for (const id of ids) {
+      const pessoa = bloqueadosRef.current.get(id)
+      if (pessoa) return pessoa
+    }
+    return null
+  }
+
+  /** Começa um arraste que segura `ids`; recusa se outra pessoa já segura algum. */
+  function pegar(ids) {
+    const pessoa = quemSegura(ids)
+    if (pessoa) {
+      onBloqueado?.(pessoa)
+      return false
+    }
+    onSegurar?.(ids)
+    return true
+  }
+
+  /** Encerra o arraste em andamento, soltando o que ele segurava. */
+  function largar(drag) {
+    if (drag?.segurados) onSoltar?.(drag.segurados)
+  }
 
   // Escape na janela, não só no campo: se o foco escapar (troca de janela, por
   // exemplo), a tecla precisa encerrar a edição mesmo assim.
@@ -122,6 +171,7 @@ export default function CanvasStage({
       const { id, x, y, width, height } = drag.origin
       onUpdate(id, { x, y, width, height })
     }
+    largar(drag)
     setDraft(null)
     setMarquee(null)
     dragRef.current = { mode: 'pinch', ...medirPinca(), origin: { ...view } }
@@ -182,8 +232,9 @@ export default function CanvasStage({
     }
 
     if (handle && selected) {
+      if (!pegar([selected.id])) return
       const origin = { ...selected, ...boxOf(selected) }
-      dragRef.current = { mode: 'resize', handle, origin, start: point }
+      dragRef.current = { mode: 'resize', handle, origin, start: point, segurados: [selected.id] }
       return
     }
 
@@ -243,7 +294,12 @@ export default function CanvasStage({
 
       // Tela leva junto o que está dentro dela — menos o que está travado,
       // que é justamente o que o usuário pediu para ficar parado.
-      dragRef.current = { mode: 'move', start: point, itens: movableItems(elements, grupo) }
+      const itens = movableItems(elements, grupo)
+      // Objeto na mão de outra pessoa (ou tela com algo dela dentro) fica
+      // selecionado, mas não sai do lugar.
+      const segurados = itens.map((item) => item.id)
+      if (!pegar(segurados)) return
+      dragRef.current = { mode: 'move', start: point, itens, segurados }
       return
     }
 
@@ -276,6 +332,17 @@ export default function CanvasStage({
 
     if (!drag) {
       onPointerCoords(point)
+      const sobre = event.target.getAttribute?.('data-el')
+      const bloqueado = Boolean(sobre && bloqueadosRef.current.has(sobre))
+      if (bloqueado !== sobreBloqueado) setSobreBloqueado(bloqueado)
+      return
+    }
+
+    // Outra pessoa ganhou o elemento (pedidos ao mesmo tempo: o servidor
+    // decide): o arraste para aqui, e o servidor desfaz o que já tinha andado.
+    if (drag.segurados && quemSegura(drag.segurados)) {
+      dragRef.current = null
+      largar(drag)
       return
     }
 
@@ -389,6 +456,7 @@ export default function CanvasStage({
       return
     }
     dragRef.current = null
+    largar(drag)
 
     // O retângulo troca a seleção pelo que ele pegou (vazio = nada).
     if (drag?.mode === 'marquee') {
@@ -424,9 +492,20 @@ export default function CanvasStage({
     if (!targetId) return
     const alvo = elements.find((item) => item.id === targetId)
     if (alvo?.type === TOOLS.text) {
+      const pessoa = quemSegura([targetId])
+      if (pessoa) {
+        onBloqueado?.(pessoa)
+        return
+      }
+      largar(dragRef.current)
       dragRef.current = null
       setEditingId(targetId)
     }
+  }
+
+  function handlePointerLeave(event) {
+    handlePointerUp(event)
+    onPointerExit?.()
   }
 
   function handleDragOver(event) {
@@ -494,7 +573,7 @@ export default function CanvasStage({
   const pendingElement = pendingFrom ? byId.get(pendingFrom) : null
   const pendingBox = pendingElement && boxOf(pendingElement)
   const selectedBox = selected && boxOf(selected)
-  const cursor = readOnly ? 'grab' : tool === TOOLS.select ? 'default' : 'crosshair'
+  const cursor = readOnly ? 'grab' : sobreBloqueado && tool === TOOLS.select ? 'not-allowed' : tool === TOOLS.select ? 'default' : 'crosshair'
   // A grade acompanha o zoom: células de 20 unidades do mapa, blocos de 100.
   const cell = 20 * view.zoom
   const block = 100 * view.zoom
@@ -508,7 +587,7 @@ export default function CanvasStage({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onPointerLeave={handlePointerUp}
+      onPointerLeave={handlePointerLeave}
       onDoubleClick={handleDoubleClick}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
@@ -720,6 +799,8 @@ export default function CanvasStage({
             })}
           </g>
         )}
+
+        {children}
       </g>
     </svg>
 

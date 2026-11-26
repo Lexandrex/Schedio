@@ -8,12 +8,13 @@ const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const multer = require('multer');
 const { query, pool } = require('./db');
-const { signToken, requireAuth } = require('./auth');
+const { signToken, requireAuth, lerToken } = require('./auth');
 const storage = require('./storage');
 const { MAX_TAGS_LENGTH, parseTags, formatTags } = require('./tags');
 const { TERMOS } = require('./termos');
 const { arquivarConta, restaurarConta, expurgarContasVencidas } = require('./contasExcluidas');
 const tentativasLogin = require('./tentativasLogin');
+const { criarColaboracao } = require('./colaboracao');
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -130,6 +131,13 @@ async function projetoEditavel(projetoId, userId) {
   if (!result.rows[0]) throw new ErroHttp(404, PROJETO_NAO_ENCONTRADO);
   return result.rows[0];
 }
+
+/**
+ * Edição em tempo real (colaboracao.js): salas por projeto num WebSocket em
+ * `/api/colaboracao`. As rotas abaixo avisam a sala quando o acesso de alguém
+ * acaba ou quando o canvas é gravado por fora dela.
+ */
+const colaboracao = criarColaboracao({ query, lerToken, hashDoToken: (token) => hashDoToken(token), podeEditar });
 
 const app = express();
 // Sem o `X-Powered-By: Express`, que entrega o framework a quem procura
@@ -957,6 +965,13 @@ app.put('/api/projects/:id/conteudo', requireAuth, rota(async (request, response
   if (versao !== undefined && versao !== null && !Number.isInteger(versao)) {
     return response.status(400).json({ message: 'Versão do conteúdo inválida.' });
   }
+  const conflito = { message: 'Outra pessoa salvou este projeto enquanto você editava.' };
+  // Há gente editando em tempo real com mudanças que ainda não foram ao banco:
+  // a versão em mãos já ficou para trás, mesmo que o número ainda bata.
+  if (versao !== undefined && versao !== null && colaboracao.temPendencias(request.params.id)) {
+    await projetoEditavel(request.params.id, request.userId);
+    return response.status(409).json(conflito);
+  }
 
   const result = await query(
     `UPDATE projetos p SET conteudo = $1, conteudo_versao = p.conteudo_versao + 1
@@ -964,13 +979,14 @@ app.put('/api/projects/:id/conteudo', requireAuth, rota(async (request, response
      RETURNING p.conteudo_versao AS versao`,
     [conteudo, request.params.id, request.userId, versao ?? null],
   );
-  if (result.rows[0]) return response.json(result.rows[0]);
+  if (result.rows[0]) {
+    colaboracao.substituirDocumento(request.params.id, conteudo, result.rows[0].versao);
+    return response.json(result.rows[0]);
+  }
 
   // Nada gravado: ou não há acesso (404), ou a versão ficou para trás (409).
   await projetoEditavel(request.params.id, request.userId);
-  return response.status(409).json({
-    message: 'Outra pessoa salvou este projeto enquanto você editava.',
-  });
+  return response.status(409).json(conflito);
 }, PROJETO_NAO_ENCONTRADO));
 
 /*
@@ -1046,6 +1062,7 @@ app.delete('/api/projects/:id/links/:linkId', requireAuth, rota(async (request, 
     [request.params.linkId, request.params.id],
   );
   if (!result.rowCount) return response.status(404).json({ message: 'Link não encontrado.' });
+  colaboracao.expulsarLink(request.params.linkId);
   return response.status(204).send();
 }, 'Link não encontrado.'));
 
@@ -1062,6 +1079,7 @@ app.delete('/api/projects/:id/colaboradores/:userId', requireAuth, rota(async (r
     [request.params.id, request.params.userId, request.userId],
   );
   if (!result.rowCount) return response.status(404).json({ message: 'Colaborador não encontrado.' });
+  colaboracao.expulsarUsuario(request.params.id, request.params.userId);
   return response.status(204).send();
 }, 'Colaborador não encontrado.'));
 
@@ -1221,6 +1239,7 @@ async function apagarProjeto(projectId, donoId = null) {
 
   const result = await query('DELETE FROM projetos WHERE id = $1', [projeto.id]);
   if (!result.rowCount) return null;
+  colaboracao.encerrarProjeto(projeto.id);
 
   // Os arrays de `users` guardam o id em texto, sem FK: o cascade não os alcança.
   await query(
@@ -1563,7 +1582,16 @@ function expurgar() {
 expurgar();
 setInterval(expurgar, UM_DIA_MS).unref();
 
-app.listen(port, () => console.log(`Schedio Drasis em http://127.0.0.1:${port}`));
+const servidorHttp = app.listen(port, () => console.log(`Schedio Drasis em http://127.0.0.1:${port}`));
+colaboracao.anexar(servidorHttp);
+
+// O App Service manda SIGTERM antes de trocar a versão: o que as salas de
+// edição em tempo real ainda não gravaram vai para o banco antes de sair.
+process.once('SIGTERM', () => {
+  colaboracao.gravarTudo()
+    .catch((error) => console.error('Gravação das salas ao desligar falhou:', error.message))
+    .finally(() => process.exit(0));
+});
 
 createMailTransport().catch((error) => {
   mailTransport = null;

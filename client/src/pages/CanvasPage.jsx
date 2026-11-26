@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { apiRequest, uploadImage } from '../api.js'
 import CanvasStage from '../canvas/CanvasStage.jsx'
@@ -8,6 +8,9 @@ import PrototypePlayer from '../canvas/PrototypePlayer.jsx'
 import IconLibrary from '../canvas/IconLibrary.jsx'
 import LayersPanel from '../canvas/LayersPanel.jsx'
 import ShareDialog from '../canvas/ShareDialog.jsx'
+import { CursoresRemotos, MarcasRemotas, Presenca } from '../canvas/Colaboradores.jsx'
+import useColaboracao from '../canvas/useColaboracao.js'
+import { bloqueadosPorOutros, rebaseElementos, rebaseInicio, rebaseLigacoes } from '../canvas/colaboracao.js'
 import { ICON_DEFAULT_SIZE } from '../canvas/iconLibrary.js'
 import {
   TOOLS,
@@ -29,8 +32,13 @@ import { createStore, useStore } from '../canvas/store.js'
 import { DEFAULT_VIEW, clampZoom } from '../canvas/view.js'
 
 const AUTOSAVE_MS = 10000
-/** De quanto em quanto tempo o mapa procura o que outra pessoa salvou. */
+/**
+ * Sem a conexão em tempo real (servidor antigo, rede caiu): de quanto em
+ * quanto tempo o mapa procura o que outra pessoa salvou.
+ */
 const SINCRONIA_MS = 10000
+/** Quanto fica na tela o aviso de "fulano está mexendo neste objeto". */
+const AVISO_BLOQUEIO_MS = 2500
 
 /** Deslocamento de um passo pelas setas do teclado, para ajuste fino. */
 const NUDGE = {
@@ -88,7 +96,10 @@ function Coordenadas({ store }) {
  *   só vê e simula (RN-19). O conteúdo chega pelo convite, não pela rota do
  *   editor, e nada é gravado.
  *
- * Nos três, o mapa procura de tempos em tempos o que outra pessoa salvou e,
+ * Nos três, quem está no canvas edita junto em tempo real (useColaboracao):
+ * cada mudança aparece para os outros na hora, com o cursor e a seleção de
+ * cada um, e o que alguém está segurando não se pega. Sem a conexão, volta ao
+ * modo antigo: o mapa procura de tempos em tempos o que outra pessoa salvou e,
  * se não há alteração local pendente, troca pelo novo.
  */
 export default function CanvasPage({ visualizacao = null }) {
@@ -133,6 +144,10 @@ export default function CanvasPage({ visualizacao = null }) {
   // Store pelo mesmo motivo: muda a cada `pointermove` sobre o mapa.
   const [coordsStore] = useState(() => createStore({ x: 0, y: 0 }))
 
+  // "Fulano está mexendo neste objeto", ao tentar pegar o que outra pessoa segura.
+  const [avisoBloqueio, setAvisoBloqueio] = useState(null)
+  const avisoTimerRef = useRef(null)
+
   const [isDirty, setIsDirty] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [isPublishing, setIsPublishing] = useState(false)
@@ -160,15 +175,168 @@ export default function CanvasPage({ visualizacao = null }) {
     conflitoRef.current = conflito
   })
 
-  const aplicarProjeto = useCallback((dados) => {
-    const conteudo = dados.conteudo || {}
-    versaoRef.current = dados.versao ?? 0
-    setProject(dados)
-    setElements(conteudo.elements || [])
-    // Documentos da versão 1 não têm ligações; o editor segue funcionando com eles.
-    setConnections(conteudo.connections || [])
-    setStartScreenId(conteudo.startScreen || null)
+  /** O documento que a pessoa vê agora, para a edição em tempo real comparar. */
+  const obterLocal = useCallback(
+    () => ({
+      version: 2,
+      elements: elementsRef.current,
+      connections: connectionsRef.current,
+      startScreen: startScreenRef.current ?? null,
+    }),
+    [],
+  )
+
+  /**
+   * Mudança vinda da sala: de outra pessoa, a parte recusada de uma nossa, ou
+   * o documento inteiro. Cada coleção é refeita no `setState(atual => ...)`,
+   * reaplicando por cima o que esta pessoa mudou e ainda não foi confirmado —
+   * assim uma tecla digitada no mesmo instante não se perde.
+   */
+  const aplicarRemoto = useCallback(({ antes, depois, substituir, versao }) => {
+    if (versao !== undefined) versaoRef.current = versao
+    if (substituir) {
+      setElements(substituir.elements || [])
+      setConnections(substituir.connections || [])
+      setStartScreenId(substituir.startScreen || null)
+      return
+    }
+    setElements((atual) => rebaseElementos(antes.elements, depois.elements, atual))
+    setConnections((atual) => rebaseLigacoes(antes.connections, depois.connections, atual))
+    setStartScreenId((atual) => rebaseInicio(antes.startScreen ?? null, depois.startScreen ?? null, atual ?? null))
   }, [])
+
+  const sessaoRef = useRef(null)
+  const aoSalvo = useCallback((versao) => {
+    versaoRef.current = versao
+    setConflito(false)
+    // Gravado no banco. "Salvo" só quando nada desta pessoa ficou para trás.
+    if (!sessaoRef.current?.temPendencias()) {
+      setIsDirty(false)
+      setSavedAt(new Date())
+    }
+  }, [])
+  const aoEncerrar = useCallback(
+    (motivo) => {
+      if (visualizacao) {
+        setProject(null)
+        setIsPlaying(false)
+      }
+      setError(motivo || 'Você não tem mais acesso a este projeto.')
+    },
+    [visualizacao],
+  )
+
+  // Entrar na sala resolve o conflito do modo antigo: o que esta pessoa mudou
+  // foi reaplicado sobre a versão de todos.
+  const aoEntrar = useCallback(() => setConflito(false), [])
+
+  const sessao = useColaboracao({
+    ativo: Boolean(project),
+    projetoId: id,
+    convite: visualizacao?.token || null,
+    // A visualização nasce com o projeto do convite: ele é o ponto de partida.
+    baseInicial: inicial
+      ? {
+          version: 2,
+          elements: inicial.conteudo?.elements || [],
+          connections: inicial.conteudo?.connections || [],
+          startScreen: inicial.conteudo?.startScreen ?? null,
+        }
+      : null,
+    obterLocal,
+    aplicarRemoto,
+    aoEntrar,
+    aoSalvo,
+    aoEncerrar,
+  })
+  useEffect(() => {
+    sessaoRef.current = sessao
+  })
+  // Depois de cada render (e depois de os refs acima refletirem o estado): o
+  // que chegou da sala já está na tela, e o envio pode comparar.
+  const { aposRender } = sessao
+  useEffect(() => {
+    aposRender()
+  })
+  const { conectado, definirBase, notificarMudanca, enviarCursor, enviarSelecao, segurar, soltar } = sessao
+
+  const aplicarProjeto = useCallback(
+    (dados) => {
+      const conteudo = dados.conteudo || {}
+      versaoRef.current = dados.versao ?? 0
+      setProject(dados)
+      setElements(conteudo.elements || [])
+      // Documentos da versão 1 não têm ligações; o editor segue funcionando com eles.
+      setConnections(conteudo.connections || [])
+      setStartScreenId(conteudo.startScreen || null)
+      // É também o ponto de partida da edição em tempo real: o que mudar daqui
+      // em diante é o que vai para a sala.
+      definirBase({
+        version: 2,
+        elements: conteudo.elements || [],
+        connections: conteudo.connections || [],
+        startScreen: conteudo.startScreen ?? null,
+      })
+    },
+    [definirBase],
+  )
+
+  // Toda mudança local vai para a sala (em lotes de poucos milissegundos).
+  useEffect(() => {
+    notificarMudanca()
+  }, [elements, connections, startScreenId, notificarMudanca])
+
+  // A seleção de cada um aparece para os outros, na cor dele.
+  useEffect(() => {
+    enviarSelecao(selectedIds)
+  }, [selectedIds, conectado, enviarSelecao])
+
+  // RN-12 também quando a exclusão vem de outra pessoa: ligação que perdeu uma
+  // das pontas sai (e a poda vai para a sala como qualquer mudança).
+  useEffect(() => {
+    const ids = new Set(elements.map((element) => element.id))
+    if (connections.some((ligacao) => !ids.has(ligacao.from) || !ids.has(ligacao.to))) {
+      setConnections((atuais) => pruneConnections(atuais, elementsRef.current))
+    }
+  }, [elements, connections])
+
+  /** Elementos que outra pessoa segura agora (id → quem). */
+  const bloqueados = useMemo(
+    () => bloqueadosPorOutros(sessao.travas, sessao.participantes, sessao.eu?.conexao),
+    [sessao.travas, sessao.participantes, sessao.eu],
+  )
+  const bloqueadosRef = useRef(bloqueados)
+  useEffect(() => {
+    bloqueadosRef.current = bloqueados
+  })
+
+  const avisarBloqueio = useCallback((pessoa) => {
+    setAvisoBloqueio(pessoa)
+    clearTimeout(avisoTimerRef.current)
+    avisoTimerRef.current = setTimeout(() => setAvisoBloqueio(null), AVISO_BLOQUEIO_MS)
+  }, [])
+  useEffect(() => () => clearTimeout(avisoTimerRef.current), [])
+
+  /** Tira de `ids` o que outra pessoa segura, avisando se algo ficou de fora. */
+  const semBloqueados = useCallback(
+    (ids) => {
+      const livres = ids.filter((elementId) => !bloqueadosRef.current.has(elementId))
+      if (livres.length < ids.length) {
+        avisarBloqueio(bloqueadosRef.current.get(ids.find((elementId) => bloqueadosRef.current.has(elementId))))
+      }
+      return livres
+    },
+    [avisarBloqueio],
+  )
+
+  const aoMoverPonteiro = useCallback(
+    (ponto) => {
+      coordsStore.set(ponto)
+      enviarCursor(ponto)
+    },
+    [coordsStore, enviarCursor],
+  )
+  const aoSairDoMapa = useCallback(() => enviarCursor(null), [enviarCursor])
 
   useEffect(() => {
     if (visualizacao) return
@@ -181,6 +349,19 @@ export default function CanvasPage({ visualizacao = null }) {
   /** Com `forcar`, grava sem conferir a versão: é o "sobrescrever" do conflito. */
   const save = useCallback(async ({ forcar = false } = {}) => {
     if (somenteLeitura) return false
+    // Em tempo real quem grava é a sala: aqui só se pede para ela gravar já.
+    if (sessaoRef.current.conectadoRef.current && !forcar) {
+      setIsSaving(true)
+      savingRef.current = true
+      try {
+        const ok = await sessaoRef.current.salvar()
+        setError(ok ? '' : 'Não foi possível salvar agora. Tente novamente.')
+        return ok
+      } finally {
+        setIsSaving(false)
+        savingRef.current = false
+      }
+    }
     setIsSaving(true)
     savingRef.current = true
     try {
@@ -197,6 +378,7 @@ export default function CanvasPage({ visualizacao = null }) {
         },
       })
       if (data?.versao !== undefined) versaoRef.current = data.versao
+      definirBase(obterLocal())
       setIsDirty(false)
       setSavedAt(new Date())
       setError('')
@@ -214,7 +396,7 @@ export default function CanvasPage({ visualizacao = null }) {
       setIsSaving(false)
       savingRef.current = false
     }
-  }, [id, somenteLeitura])
+  }, [id, somenteLeitura, definirBase, obterLocal])
 
   /** Descarta o que não foi salvo e abre a versão que está no servidor. */
   const recarregar = useCallback(async () => {
@@ -233,6 +415,7 @@ export default function CanvasPage({ visualizacao = null }) {
   // nada: o próximo salvamento é que detecta o conflito e pergunta.
   useEffect(() => {
     const interval = setInterval(async () => {
+      if (sessaoRef.current.conectadoRef.current) return
       if (dirtyRef.current || savingRef.current || conflitoRef.current) return
       try {
         if (visualizacao) {
@@ -280,6 +463,8 @@ export default function CanvasPage({ visualizacao = null }) {
   // Salvamento automático a cada 10 segundos, apenas quando há alterações pendentes.
   useEffect(() => {
     const interval = setInterval(() => {
+      // Em tempo real a sala grava sozinha.
+      if (sessaoRef.current.conectadoRef.current) return
       if (dirtyRef.current && !conflitoRef.current) save()
     }, AUTOSAVE_MS)
     return () => clearInterval(interval)
@@ -288,6 +473,8 @@ export default function CanvasPage({ visualizacao = null }) {
   useEffect(() => {
     function warnOnLeave(event) {
       if (!dirtyRef.current) return
+      // Em tempo real o que já saiu está na sala, que grava mesmo sem ninguém.
+      if (sessaoRef.current.conectadoRef.current && !sessaoRef.current.temPendencias()) return
       event.preventDefault()
       event.returnValue = ''
     }
@@ -327,7 +514,8 @@ export default function CanvasPage({ visualizacao = null }) {
 
   /** Exclui um elemento ou vários (a seleção inteira). */
   const deleteElements = useCallback((alvo) => {
-    const ids = new Set(Array.isArray(alvo) ? alvo : [alvo])
+    // O que outra pessoa segura não se exclui.
+    const ids = new Set(semBloqueados(Array.isArray(alvo) ? alvo : [alvo]))
     if (!ids.size) return
     setElements((current) => {
       const restantes = current.filter((element) => !ids.has(element.id))
@@ -338,7 +526,7 @@ export default function CanvasPage({ visualizacao = null }) {
     setSelectedIds((current) => current.filter((id) => !ids.has(id)))
     setStartScreenId((current) => (ids.has(current) ? null : current))
     setIsDirty(true)
-  }, [])
+  }, [semBloqueados])
 
   const updateConnection = useCallback((connectionId, patch) => {
     setConnections((current) =>
@@ -405,17 +593,21 @@ export default function CanvasPage({ visualizacao = null }) {
   const moverElementos = useCallback(
     (ids, deltaX, deltaY) => {
       const itens = movableItems(elementsRef.current, ids)
-      if (itens.length) updateElements(movePatches(itens, deltaX, deltaY))
+      const livres = new Set(semBloqueados(itens.map((item) => item.id)))
+      const moveis = itens.filter((item) => livres.has(item.id))
+      if (moveis.length) updateElements(movePatches(moveis, deltaX, deltaY))
     },
-    [updateElements],
+    [updateElements, semBloqueados],
   )
 
   const alinharSelecao = useCallback(
     (modo) => {
       const patches = alignPatches(elementsRef.current, selectedIdsRef.current, modo)
+      const livres = new Set(semBloqueados(Object.keys(patches)))
+      for (const chave of Object.keys(patches)) if (!livres.has(chave)) delete patches[chave]
       if (Object.keys(patches).length) updateElements(patches)
     },
-    [updateElements],
+    [updateElements, semBloqueados],
   )
 
   /** Traz o elemento para o centro da tela sem mexer no zoom. */
@@ -650,6 +842,8 @@ export default function CanvasPage({ visualizacao = null }) {
 
   function saveLabel() {
     if (isSaving) return 'Salvando...'
+    // Em tempo real as mudanças já estão com todos; a sala as grava em seguida.
+    if (conectado && (isDirty || sessao.pendente)) return 'Salvando automaticamente...'
     if (isDirty) return 'Alterações não salvas'
     if (savedAt) return `Salvo às ${savedAt.toLocaleTimeString('pt-BR')}`
     return 'Salvo'
@@ -693,7 +887,10 @@ export default function CanvasPage({ visualizacao = null }) {
           {!somenteLeitura && !ehDono && <span className="status-chip">Colaborador</span>}
           {!ehDono && autor && <span className="canvas-save-state">de {autor}</span>}
           {!somenteLeitura && (
-            <span className={`canvas-save-state${isDirty ? ' dirty' : ''}`}>{saveLabel()}</span>
+            <span className={`canvas-save-state${isDirty && !conectado ? ' dirty' : ''}`}>{saveLabel()}</span>
+          )}
+          {(conectado || sessao.eu) && (
+            <Presenca participantes={sessao.participantes} eu={sessao.eu} conectado={conectado} />
           )}
         </div>
 
@@ -747,6 +944,12 @@ export default function CanvasPage({ visualizacao = null }) {
 
       {error && <p className="home-status home-status--error canvas-error">{error}</p>}
 
+      {avisoBloqueio && (
+        <p className="canvas-aviso-bloqueio" role="status" style={{ '--cor-colaborador': avisoBloqueio.cor }}>
+          {avisoBloqueio.nome} está mexendo neste objeto agora.
+        </p>
+      )}
+
       {conflito && (
         <div className="canvas-conflito" role="alert">
           <p>
@@ -783,11 +986,29 @@ export default function CanvasPage({ visualizacao = null }) {
             onUpdate={updateElement}
             onUpdateMany={updateElements}
             onConnectPick={handleConnectPick}
-            onPointerCoords={coordsStore.set}
+            onPointerCoords={aoMoverPonteiro}
+            onPointerExit={aoSairDoMapa}
             onDropIcon={adicionarIcone}
             onTextSelection={textSelectionStore.set}
             readOnly={somenteLeitura}
-          />
+            bloqueados={bloqueados}
+            onSegurar={segurar}
+            onSoltar={soltar}
+            onBloqueado={avisarBloqueio}
+          >
+            {conectado && (
+              <>
+                <MarcasRemotas
+                  elements={visibleElements(elements)}
+                  selecoes={sessao.selecoes}
+                  bloqueados={bloqueados}
+                  participantes={sessao.participantes}
+                  zoom={view.zoom}
+                />
+                <CursoresRemotos store={sessao.cursores} participantes={sessao.participantes} zoom={view.zoom} />
+              </>
+            )}
+          </CanvasStage>
 
           {!somenteLeitura && (
             <>
@@ -877,6 +1098,7 @@ export default function CanvasPage({ visualizacao = null }) {
             elements={elements}
             textSelectionStore={textSelectionStore}
             isStartScreen={selected?.id === startScreenId}
+            bloqueadoPor={selected ? bloqueados.get(selected.id) || null : null}
             capa={project.capa}
             isUploading={isUploading}
             onChangeCapa={ehDono ? () => capaInputRef.current?.click() : null}

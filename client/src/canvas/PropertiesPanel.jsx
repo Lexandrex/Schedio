@@ -524,6 +524,9 @@ export default function PropertiesPanel({
   onAlign,
   onDuplicateSelection,
   onDeleteSelection,
+  // Edição em tempo real: quem está segurando o elemento agora (movendo,
+  // redimensionando ou editando o texto). Enquanto isso o painel fica só de leitura.
+  bloqueadoPor = null,
 }) {
   const textSelection = useStore(textSelectionStore)
 
@@ -569,6 +572,15 @@ export default function PropertiesPanel({
         {TYPE_LABEL[element.type]}
         {isIcon(element) && element.nome ? ` — ${element.nome}` : ''}
       </p>
+
+      {bloqueadoPor && (
+        <p className="prop-bloqueio-aviso" role="status" style={{ '--cor-colaborador': bloqueadoPor.cor }}>
+          {bloqueadoPor.nome} está mexendo neste objeto. Espere soltar para editar.
+        </p>
+      )}
+
+      {/* `disabled` no fieldset desliga todos os campos de uma vez. */}
+      <fieldset className="prop-bloqueio" disabled={Boolean(bloqueadoPor)}>
 
       {isScreen(element) && (
         <section className="prop-section">
@@ -722,6 +734,7 @@ export default function PropertiesPanel({
       <button className="danger-button" type="button" onClick={() => onDelete(element.id)}>
         Excluir elemento
       </button>
+      </fieldset>
     </aside>
   )
 }

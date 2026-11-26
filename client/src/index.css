@@ -2906,6 +2906,92 @@ a.editor-card-cover {
   font-size: 0.72rem;
 }
 
+/* Edição em tempo real: presença, cursores e travas dos colaboradores */
+
+.presenca {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  align-self: center;
+}
+
+.presenca-pessoa {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: -6px;
+  border: 2px solid var(--bg-page, #19181a);
+  border-radius: 50%;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: default;
+  user-select: none;
+}
+
+.presenca-pessoa:first-child {
+  margin-left: 0;
+}
+
+.presenca-pessoa--eu {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 55%);
+}
+
+.presenca--offline {
+  color: #e0c58a;
+  font-size: 0.74rem;
+  align-self: center;
+}
+
+/* O cursor desliza até a próxima posição: chega a cada ~50 ms, e sem a
+   transição ele andaria aos saltos. */
+.cursor-remoto {
+  transition: transform 90ms linear;
+}
+
+.canvas-aviso-bloqueio {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  z-index: 40;
+  margin: 0;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: var(--cor-colaborador, #8f7fd4);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  transform: translateX(-50%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 35%);
+  pointer-events: none;
+}
+
+.prop-bloqueio {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.prop-bloqueio:disabled {
+  opacity: 0.55;
+}
+
+.prop-bloqueio-aviso {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--cor-colaborador, #8f7fd4);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 5%);
+  color: var(--text-primary, #f2eef7);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
 /* Responsive */
 @media (max-width: 520px), (orientation: landscape) and (max-height: 500px) {
   /* Fixa no canto, a marca cobriria o cartão quando ele ocupa a tela toda. */

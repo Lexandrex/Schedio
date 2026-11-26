@@ -112,8 +112,9 @@ fi
 az webapp update --resource-group "$GRUPO" --name "$APP" --https-only true --output none
 # Always On mantém de pé o expurgo diário de contas (server.js) e evita a demora
 # na primeira visita; FTP desligado para não existir deploy fora do pipeline.
+# WebSockets ligados: a edição em tempo real do canvas (colaboracao.js) usa um.
 az webapp config set --resource-group "$GRUPO" --name "$APP" \
-  --always-on true --startup-file "node server.js" \
+  --always-on true --startup-file "node server.js" --web-sockets-enabled true \
   --ftps-state Disabled --min-tls-version 1.2 --output none
 # O pacote já chega pronto do pipeline: sem build no servidor, e roda como veio.
 az webapp config appsettings set --resource-group "$GRUPO" --name "$APP" --output none \

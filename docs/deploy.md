@@ -22,6 +22,18 @@ Monitor externo ──a cada 5 min──> GET /api/health
 | Testes | Job `testes` do CI | Contêiner `postgres:16`, descartável | `env:` do job |
 | Produção | App Service | PostgreSQL gerenciado | Environment `producao` do GitHub |
 
+A edição em tempo real do canvas usa um WebSocket em `/api/colaboracao`, então o
+App Service precisa de **WebSockets ligados** (o `infra/provisionar.sh` já liga). Numa
+infraestrutura criada antes disso, ligue uma vez:
+
+```bash
+az webapp config set --resource-group rg-schedio-prod --name schedio-drasis --web-sockets-enabled true
+```
+
+As salas de edição moram na memória do processo: o app precisa continuar com **uma
+instância só** (o plano B1 tem uma). Sem o WebSocket o editor continua funcionando,
+no modo antigo (salvar o documento inteiro e consultar a versão a cada 10 s).
+
 Os recursos ficam no grupo `rg-schedio-prod`, região Brazil South. Custo estimado
 pela tabela de preços do Azure de nov/2026, pago com o crédito do Azure for Students:
 

@@ -32,4 +32,17 @@ function requireAuth(request, response, next) {
   }
 }
 
-module.exports = { signToken, requireAuth };
+/**
+ * Id do usuário de um token válido, ou null. É o mesmo critério do
+ * `requireAuth`, para quem não chega por uma requisição HTTP (o WebSocket da
+ * edição em tempo real, que recebe o token na primeira mensagem).
+ */
+function lerToken(token) {
+  try {
+    return jwt.verify(token, SECRET, { algorithms: [ALGORITHM] }).sub || null;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { signToken, requireAuth, lerToken };
