@@ -317,16 +317,20 @@ jobs:
       # Espera até 5 min pela versão nova. Falha se o commit no ar não for este,
       # se o banco, o SMTP ou o Cloudinary estiverem fora, ou se faltar o schema:
       # o e-mail inexistente força uma consulta real em `users` e deve dar 401.
+      # Um e-mail por tentativa: com um só, a proteção contra força bruta
+      # (tentativasLogin.js) bloqueava a partir da 5ª tentativa e respondia 429 —
+      # e o bloqueio mora no banco, então valia também para os deploys seguintes.
       - name: Smoke test
         run: |
           esperada=$(git rev-parse HEAD)
           for tentativa in $(seq 1 30); do
             versao=$(curl -fsS --max-time 10 "$APP_URL/versao.txt" || true)
             saude=$(curl -fsS --max-time 10 "$APP_URL/api/health" || true)
+            email="smoke-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$tentativa@schedio.invalid"
             login=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' \
               -X POST "$APP_URL/api/auth/login" \
               -H 'Content-Type: application/json' \
-              -d '{"email":"smoke-test@schedio.invalid","password":"x"}' || true)
+              -d "{\"email\":\"$email\",\"password\":\"x\"}" || true)
             if [ "$versao" = "$esperada" ] && [ "$login" = "401" ] && \
                echo "$saude" | jq -e '.status == "ok" and .smtp == "configured" and .storage == "configured"' > /dev/null; then
               echo "No ar: $versao"

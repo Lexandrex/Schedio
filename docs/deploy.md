@@ -142,6 +142,10 @@ O smoke test tenta por até 5 minutos e só passa com as três condições junta
 - `/versao.txt` é o commit publicado, ou seja, a versão nova já assumiu;
 - `/api/health` diz `status: ok`, `smtp: configured` e `storage: configured`;
 - o login com um e-mail inexistente responde `401`, o que prova que a tabela `users` existe.
+  O e-mail muda a cada tentativa (`smoke-<run>-<tentativa>@schedio.invalid`): com um
+  e-mail fixo, a proteção contra força bruta bloqueava a partir da 5ª tentativa (`429`)
+  e o deploy era marcado como falho mesmo com a versão nova no ar — aconteceu em
+  26/11/2026.
 
 **Por que olhar `smtp` em vez de só o código HTTP:** em produção sem SMTP o servidor
 **continua no ar** e `/api/health` responde `200` com `"smtp": "error"`. O erro lançado
